@@ -1,78 +1,59 @@
 pipeline {
-    agent { label "${LABEL_NAME}" }
+  agent { label "${LABEL_NAME}" }
 
-    environment {
-        IMAGE_NAME = "trainerbpl10/webapp"
-        IMAGE_TAG  = "${BUILD_NUMBER}"
-        DOCKER_CREDS = credentials('dockerhub-creds')
+  options {
+   timestamps()
+   buildDiscarder (logRotator(artifactDaysToKeepStr: '', artifactNumToKeepStr: '', daysToKeepStr: '1', numToKeepStr: '2'))
+}
+
+
+  environment {
+    IMAGE_NAME = "trainerbpl10/webimg"
+    IMAGE_TAG = "${BUILD_NUMBER}"
+    CONTAINER_NAME = "webapp"
+    DOCKER_CREDS = credentials('dockerhub-creds')
+  }
+
+  stages {
+    stage('CODE') {
+      steps {
+        git url:"https://github.com/netlitrain/dockerimgpush.git", branch:"main"
+      }
     }
 
-    stages {
-
-        stage('Fetch Code') {
-            steps {
-                git url:"https://github.com/netlitrain/trivypush.git", branch:"main"
-            }
-        }
-
-        stage('Build Docker Image') {
-            steps {
-                sh '''
-                docker build -t $IMAGE_NAME:$IMAGE_TAG .
-                '''
-            }
-        }
-
-        stage('Image Check') {
-            steps {
-                sh '''
-                trivy image --severity CRITICAL --exit-code 0 $IMAGE_NAME:$IMAGE_TAG
-                '''
-            }
-        }
-
-        
-        stage('Login to Docker Hub') {
-            steps {
-                sh '''
-                echo "Logging into Docker Hub..."
-                echo $DOCKER_CREDS_PSW | docker login -u $DOCKER_CREDS_USR --password-stdin
-                '''
-            }
-        }
-
-        stage('Push Image to Docker Hub') {
-            steps {
-                sh '''
-                echo "Pushing image to Docker Hub..."
-                docker push $IMAGE_NAME:$IMAGE_TAG
-                '''
-            }
-        }
-
-        stage('Deploy Container') {
-            steps {
-                sh '''
-                echo "Deploying container..."
-
-                docker stop webapp || true
-                docker rm webapp || true
-
-                docker run -d \
-                  --name webapp \
-                  -p 80:80 \
-                  $IMAGE_NAME:$IMAGE_TAG
-                '''
-            }
-        }
+    stage('BUILD') {
+      steps {
+        sh " docker build -t $IMAGE_NAME:$IMAGE_TAG . "
+      }
     }
 
+    stage('IMAGE_CHECK') {
+      steps {
+        sh " trivy image --severity CRITICAL --exit-code 0 $IMAGE_NAME:$IMAGE_TAG "
+      }
+    }
+
+    stage('IMAGE_PUSH') {
+      steps {
+        sh " echo $DOCKER_CREDS_PSW | docker login -u $DOCKER_CREDS_USR --password-stdin "
+        sh " docker push $IMAGE_NAME:$IMAGE_TAG"
+      }
+    }
+
+    stage('DEPLOY') {
+      steps {
+        sh " docker stop $CONTAINER_NAME || true "
+        sh " docker rm $CONTAINER_NAME || true "
+        sh " docker run -d --name $CONTAINER_NAME -p 80:5000 $IMAGE_NAME:$IMAGE_TAG "
+      }
+    }
+  }
     post {
-        success {
-            echo "Pipeline completed successfully!"
-        }
-        failure {
-            echo "Pipeline failed. Check logs."
-        }
+      success {
+        archiveArtifacts artifacts: 'test.txt'
+      }
+      failure {
+        echo "Deployment is failed, Please Check Logs"
+      }
     }
 }
