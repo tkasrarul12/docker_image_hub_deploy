@@ -17,7 +17,7 @@ pipeline {
   stages {
     stage('CODE') {
       steps {
-        git url:"https://github.com/netlitrain/dockerimgpush.git", branch:"main"
+        git url:"https://github.com/tkasrarul12/docker_image_hub_deploy.git", branch:"main"
       }
     }
 
