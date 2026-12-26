@@ -3,7 +3,7 @@ from flask import Flask
 app = Flask(__name__)
 
 def normal_function():
-    return "This will be deployed on the Agent Server"
+    return "This will be deployed on the label/agent Server"
 
 @app.route("/")
 def home():
