@@ -8,7 +8,7 @@ pipeline {
 
 
   environment {
-    IMAGE_NAME = "trainerbpl10/webimg"
+    IMAGE_NAME = "tashaddock/webimg"
     IMAGE_TAG = "${BUILD_NUMBER}"
     CONTAINER_NAME = "webapp"
     DOCKER_CREDS = credentials('dockerhub-creds')
